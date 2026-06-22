@@ -17,7 +17,7 @@ const DETAILED_SERVICES_DATA: DetailedService[] = [
   {
     name: 'вывески',
     video: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260518_203023_87a26602-2898-4acc-a396-c7a2b5ad84fd.mp4',
-    description: 'Объемные световые буквы, неоновые вывески и крышные установки премиального уровня. Изготовление под ключ с полным юридическим согласованием в Москомархитектуре по Постановлению 902-ПП.',
+    description: 'Объемные световые буквы, neo-вывески и крышные установки премиального уровня. Изготовление под ключ с полным юридическим согласованием в Москомархитектуре по Постановлению 902-ПП.',
     techSpecs: [
       'Акрил Plexiglas (Германия) повышенной светопропускаемости 3мм',
       'Суперъяркие светодиоды ELF ULTRA со светоотдачей 120 Лм/Вт',
@@ -113,7 +113,7 @@ const DETAILED_SERVICES_DATA: DetailedService[] = [
     ],
     advantages: [
       'Полная экологическая безопасность, полное отсутствие химического запаха',
-      'Интеграция со смарт-симмами управления светом и системой "Умный Дом"',
+      'Интеграция со смарт-системами управления светом и системой "Умный Дом"',
       'Глубокая проработка мельчайших деталей логотипа на уровне ювелирных изделий'
     ],
     materials: [
@@ -181,7 +181,7 @@ const DETAILED_SERVICES_DATA: DetailedService[] = [
       'HPL плиты высокого давления повышенной плотности'
     ],
     suboptions: [
-      'Светодиодная пиксельная RGB-подсветка с контроллером DMX',
+      'Световой пиксельный RGB-декор с контроллером DMX',
       'Облицовка пилястр и оконных порталов сложной формы',
       'Светодиодный медиафасад с шагом пикселя от P10',
       'Художественное архитектурное освещение фасада'
@@ -193,8 +193,8 @@ const DETAILED_SERVICES_DATA: DetailedService[] = [
     video: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260518_203051_85fee398-ea01-4aa0-972b-137a74213be5.mp4',
     description: 'Профессиональное брендирование корпоративного, легкового и грузового транспорта. Превращаем ваш автопарк в бесплатный и эффективный рекламный носитель.',
     techSpecs: [
-      'Литая специализированная виниловая пленка Oracal 970 / 3M Controltac',
-      'Зачаточная ламинация пленок ультрафиолетовым барьером Oraguard 290',
+      'Литая виниловая пленка Oracal 970 / 3M Controltac',
+      'Защитная ламинация пленок ультрафиолетовым барьером Oraguard 290',
       'Праймирование сложных углов кузова оригинальным клеем-активатором 3M',
       'Технологичный раскрой пленок нитью Knifeless без риска повреждения ЛКП'
     ],
@@ -258,38 +258,38 @@ export const Services3DSlider: React.FC = () => {
   const lastX = useRef(0);
   const frameId = useRef(0);
 
-  // Active details modal state
   const [selectedService, setSelectedService] = useState<DetailedService | null>(null);
-
-  // Custom interactive calculator selections for the active service in modal
   const [chosenMaterialIdx, setChosenMaterialIdx] = useState<number>(0);
   const [chosenSuboptionIdx, setChosenSuboptionIdx] = useState<number>(0);
   const [orderName, setOrderName] = useState<string>('');
   const [orderPhone, setOrderPhone] = useState<string>('');
   const [formSubmitted, setFormSubmitted] = useState<boolean>(false);
 
-  // Track hover (tilt) target/current coordinates for each individual card
   const cardHoverTilts = useRef(DETAILED_SERVICES_DATA.map(() => ({ x: 0, y: 0, targetX: 0, targetY: 0 })));
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  // Безопасный PointerDown фикс (работает идеально и для мыши, и для тач-скринов)
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     isDragging.current = true;
-    startX.current = e.pageX - (containerRef.current?.offsetLeft || 0);
-    scrollLeftStart.current = containerRef.current?.scrollLeft || 0;
-    lastX.current = e.pageX;
+    const container = containerRef.current;
+    if (container) {
+      startX.current = e.clientX - container.offsetLeft;
+      scrollLeftStart.current = container.scrollLeft;
+      lastX.current = e.clientX;
+    }
     velX.current = 0;
   };
 
-  const handleMouseMove = (e: React.MouseEvent) => {
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isDragging.current || !containerRef.current) return;
-    e.preventDefault();
-    const x = e.pageX - containerRef.current.offsetLeft;
+    const x = e.clientX - containerRef.current.offsetLeft;
     const walk = (x - startX.current) * 1.5;
     containerRef.current.scrollLeft = scrollLeftStart.current - walk;
-    velX.current = e.pageX - lastX.current;
-    lastX.current = e.pageX;
+    velX.current = e.clientX - lastX.current;
+    lastX.current = e.clientX;
   };
 
-  const handleMouseUpOrLeave = () => {
+  const handlePointerUpOrLeave = () => {
     isDragging.current = false;
   };
 
@@ -298,8 +298,8 @@ export const Services3DSlider: React.FC = () => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    const normX = (x / rect.width) * 2 - 1; // range: -1 to 1
-    const normY = (y / rect.height) * 2 - 1; // range: -1 to 1
+    const normX = (x / rect.width) * 2 - 1;
+    const normY = (y / rect.height) * 2 - 1;
     if (cardHoverTilts.current[idx]) {
       cardHoverTilts.current[idx].targetX = normX;
       cardHoverTilts.current[idx].targetY = normY;
@@ -322,11 +322,12 @@ export const Services3DSlider: React.FC = () => {
       velX.current *= 0.95;
     }
 
-    // Interpolate card hover tilt positions
     const tilts = cardHoverTilts.current;
     tilts.forEach((tilt) => {
-      tilt.x += (tilt.targetX - tilt.x) * 0.12;
-      tilt.y += (tilt.targetY - tilt.y) * 0.12;
+      if (tilt) {
+        tilt.x += (tilt.targetX - tilt.x) * 0.12;
+        tilt.y += (tilt.targetY - tilt.y) * 0.12;
+      }
     });
 
     const cards = cardsRefs.current;
@@ -348,7 +349,6 @@ export const Services3DSlider: React.FC = () => {
       const scale = 1 - Math.abs(ratio) * 0.08;
       const opacity = 1 - Math.abs(ratio) * 0.35;
 
-      // Extract tilt rotations based on pointer position relative to card boundaries
       const tilt = tilts[idx] || { x: 0, y: 0 };
       const tiltX = -tilt.y * 14; 
       const tiltY = tilt.x * 14; 
@@ -370,10 +370,25 @@ export const Services3DSlider: React.FC = () => {
     return () => cancelAnimationFrame(frameId.current);
   }, []);
 
+  // Управление блокировкой оверфлоу скролла через правильный хук жизненного цикла модалки
+  useEffect(() => {
+    if (selectedService) {
+      document.body.style.overflow = 'hidden';
+      document.documentElement.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+      document.documentElement.style.overflow = '';
+    };
+  }, [selectedService]);
+
   const handleArrowScroll = (direction: 'left' | 'right') => {
     const container = containerRef.current;
     if (!container) return;
-    const cardWidth = 320 + 24; // Average card width + gap layout
+    const cardWidth = 320 + 24;
     const targetScroll = direction === 'left' 
       ? container.scrollLeft - cardWidth 
       : container.scrollLeft + cardWidth;
@@ -384,7 +399,6 @@ export const Services3DSlider: React.FC = () => {
     });
   };
 
-  // Open detailing modal
   const openDetailModal = (service: DetailedService) => {
     setSelectedService(service);
     setChosenMaterialIdx(0);
@@ -392,22 +406,11 @@ export const Services3DSlider: React.FC = () => {
     setOrderName('');
     setOrderPhone('');
     setFormSubmitted(false);
-    document.body.style.overflow = 'hidden'; // prevent underlying body scroll
-    document.documentElement.style.overflow = 'hidden';
   };
 
   const closeDetailModal = () => {
     setSelectedService(null);
-    document.body.style.overflow = '';
-    document.documentElement.style.overflow = '';
   };
-
-  useEffect(() => {
-    return () => {
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
-    };
-  }, []);
 
   const handleModalSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -415,7 +418,6 @@ export const Services3DSlider: React.FC = () => {
     setFormSubmitted(true);
   };
 
-  // Calculate dynamic estimated price in modal based on options chosen
   const calculateCurrentPrice = () => {
     if (!selectedService) return 0;
     const materialMultiplier = 1 + (chosenMaterialIdx * 0.15);
@@ -425,7 +427,7 @@ export const Services3DSlider: React.FC = () => {
 
   return (
     <div className="w-full relative py-2 select-none pointer-events-auto">
-      {/* Premium Minimal Snapping Navigation Arrows - Centered under header */}
+      {/* Кнопки навигации */}
       <div className="flex justify-center gap-4 mb-8 relative z-30">
         <button
           onClick={() => handleArrowScroll('left')}
@@ -443,12 +445,15 @@ export const Services3DSlider: React.FC = () => {
         </button>
       </div>
 
+      {/* Контейнер слайдера с Pointer-событиями */}
       <div
         ref={containerRef}
-        className="w-full flex items-center gap-6 overflow-x-auto py-8 scrollbar-none cursor-default snap-x snap-mandatory sm:snap-none services-slider-container"
-        style={{
-          scrollBehavior: 'smooth',
-        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUpOrLeave}
+        onPointerLeave={handlePointerUpOrLeave}
+        className="w-full flex items-center gap-6 overflow-x-auto py-8 scrollbar-none cursor-default snap-x snap-mandatory sm:snap-none services-slider-container touch-pan-x"
+        style={{ scrollBehavior: 'smooth' }}
       >
         {DETAILED_SERVICES_DATA.map((service, idx) => (
           <div
@@ -456,9 +461,7 @@ export const Services3DSlider: React.FC = () => {
             ref={(el) => { cardsRefs.current[idx] = el; }}
             onPointerMove={(e) => handleCardPointerMove(e, idx)}
             onPointerLeave={() => handleCardPointerLeave(idx)}
-            onClick={() => {
-              openDetailModal(service);
-            }}
+            onClick={() => openDetailModal(service)}
             className="flex-shrink-0 relative flex flex-col justify-between items-start p-6 sm:p-8 min-h-[440px] sm:min-h-[480px] w-[270px] sm:w-[320px] rounded-3xl overflow-hidden shadow-2xl transition-all duration-300 border border-white/10 cursor-pointer hover:border-white/20 snap-center"
             style={{ transformStyle: 'preserve-3d', backfaceVisibility: 'hidden', backgroundColor: '#0E0D0C' }}
           >
@@ -483,7 +486,7 @@ export const Services3DSlider: React.FC = () => {
         ))}
       </div>
 
-      {/* FULLSCREEN IMMERSIVE SERVICE MODAL (SOCIALLY DISTANCED, MILLION-DOLLAR DESIGN) */}
+      {/* Модальное окно калькулятора */}
       {selectedService && createPortal(
         <div 
           onClick={closeDetailModal}
@@ -494,7 +497,6 @@ export const Services3DSlider: React.FC = () => {
             className="relative w-full max-w-5xl rounded-3xl bg-neutral-900 border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col lg:flex-row h-auto max-h-[92vh] sm:max-h-[calc(100vh-32px)] lg:h-[88vh] lg:max-h-[840px] my-auto animate-scale-up cursor-default"
             style={{ fontFamily: "'Inter', sans-serif" }}
           >
-            {/* Ambient close button */}
             <button
               onClick={closeDetailModal}
               className="absolute top-4 right-4 z-50 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-white/10 text-white flex items-center justify-center border border-white/10 transition-colors cursor-pointer"
@@ -503,19 +505,11 @@ export const Services3DSlider: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
 
-            {/* LEFT COLUMN: VISUAL IMPRESSION */}
+            {/* Левая колонка */}
             <div className="w-full lg:w-[42%] lg:h-full relative bg-black flex flex-col justify-between h-36 xs:h-44 sm:h-52 lg:h-auto border-b lg:border-b-0 lg:border-r border-white/10 flex-shrink-0 overflow-hidden">
-              <video 
-                src={selectedService.video} 
-                autoPlay 
-                loop 
-                muted 
-                playsInline 
-                className="absolute inset-x-0 top-0 bottom-0 h-full w-full object-cover opacity-85"
-              />
+              <video src={selectedService.video} autoPlay loop muted playsInline className="absolute inset-x-0 top-0 bottom-0 h-full w-full object-cover opacity-85" />
               <div className="absolute inset-0 bg-gradient-to-t from-black via-black/35 to-black/40" />
               
-              {/* Top luxury badge */}
               <div className="relative p-4 lg:p-6 z-10 hidden sm:block">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/10 text-[10px] font-semibold text-white uppercase tracking-widest backdrop-blur-md">
                   <Sparkles className="w-3 h-3 text-amber-400" />
@@ -523,12 +517,8 @@ export const Services3DSlider: React.FC = () => {
                 </div>
               </div>
 
-              {/* Lower visual copy */}
               <div className="relative p-4 xs:p-5 lg:p-8 z-10 mt-auto">
-                <h2 
-                  className="text-white text-2xl xs:text-3xl lg:text-5xl font-light lowercase mb-1 lg:mb-3"
-                  style={{ fontFamily: "'Instrument Serif', serif" }}
-                >
+                <h2 className="text-white text-2xl xs:text-3xl lg:text-5xl font-light lowercase mb-1 lg:mb-3" style={{ fontFamily: "'Instrument Serif', serif" }}>
                   {selectedService.name}
                 </h2>
                 <p className="text-white/70 text-xs lg:text-sm leading-relaxed max-w-sm hidden sm:block">
@@ -537,10 +527,9 @@ export const Services3DSlider: React.FC = () => {
               </div>
             </div>
 
-            {/* RIGHT COLUMN: PREMIUM SPECS, DETAILS AND CALCULATOR */}
+            {/* Правая колонка с калькулятором */}
             <div className="w-full lg:w-[58%] lg:h-full bg-[#0f0e0d] p-4 xs:p-6 sm:p-10 flex flex-col justify-between overflow-y-auto custom-modal-scroll text-white transition-all">
               <div className="space-y-6 sm:space-y-8">
-                {/* ADVANTAGES BADGES SECTION */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-2 mt-2 sm:mt-0">
                   <div className="flex items-center gap-3 p-3.5 sm:p-4 rounded-2xl bg-white/[0.02] border border-white/[0.04]">
                     <ShieldCheck className="w-5 h-5 sm:w-6 sm:h-6 text-amber-500 flex-shrink-0" />
@@ -552,9 +541,7 @@ export const Services3DSlider: React.FC = () => {
                   </div>
                 </div>
 
-                {/* INTERACTIVE BUILDER SECTION */}
                 <div className="space-y-6 sm:space-y-8">
-                  {/* Select Material */}
                   <div>
                     <h4 className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-[#9C948B] mb-3 px-1 flex items-center gap-2">
                       <Layers className="w-4 h-4 sm:w-5 sm:h-5 text-[#B39F85]" />
@@ -577,7 +564,6 @@ export const Services3DSlider: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Select Sub-option */}
                   <div>
                     <h4 className="text-xs sm:text-sm font-extrabold uppercase tracking-widest text-[#9C948B] mb-3 px-1 flex items-center gap-2">
                       <Sliders className="w-4 h-4 sm:w-5 sm:h-5 text-[#B39F85]" />
@@ -600,7 +586,6 @@ export const Services3DSlider: React.FC = () => {
                     </div>
                   </div>
 
-                  {/* Technical details list */}
                   <div>
                     <h4 className="text-xs sm:text-sm font-bold uppercase tracking-widest text-[#9C948B] mb-3 px-1">
                       Базовые технические параметры:
@@ -617,11 +602,9 @@ export const Services3DSlider: React.FC = () => {
                 </div>
               </div>
 
-              {/* INTEGRATED INSTANT ESTIMATE AND ORDER FORM */}
               <div className="mt-6 pt-5 border-t border-white/10 flex-shrink-0">
                 {!formSubmitted ? (
                   <form onSubmit={handleModalSubmit} className="space-y-4 sm:space-y-5">
-                    {/* Live Price Tag block */}
                     <div className="flex items-center justify-between py-3 px-4 sm:py-4 sm:px-5 rounded-2xl bg-white/[0.02] border border-white/[0.05]">
                       <div>
                         <span className="text-[10px] sm:text-xs font-semibold text-white/55 uppercase tracking-widest block">Ориентировочная цена</span>
@@ -690,53 +673,6 @@ export const Services3DSlider: React.FC = () => {
         </div>,
         document.body
       )}
-
-      <style>{`
-        .services-slider-container {
-          padding-left: max(24px, calc(50vw - 160px)) !important;
-          padding-right: max(24px, calc(50vw - 160px)) !important;
-        }
-        @media (max-width: 640px) {
-          .services-slider-container {
-            padding-left: max(16px, calc(50vw - 135px)) !important;
-            padding-right: max(16px, calc(50vw - 135px)) !important;
-          }
-        }
-        .scrollbar-none::-webkit-scrollbar { display: none; }
-        .scrollbar-none { -ms-overflow-style: none; scrollbar-width: none; }
-        .custom-modal-scroll::-webkit-scrollbar {
-          width: 5px;
-        }
-        .custom-modal-scroll::-webkit-scrollbar-track {
-          background: rgba(255, 255, 255, 0.01);
-          border-radius: 8px;
-        }
-        .custom-modal-scroll::-webkit-scrollbar-thumb {
-          background: rgba(255, 255, 255, 0.15);
-          border-radius: 8px;
-        }
-        .custom-modal-scroll::-webkit-scrollbar-thumb:hover {
-          background: rgba(255, 255, 255, 0.3);
-        }
-        .custom-modal-scroll {
-          scrollbar-width: thin;
-          scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
-        }
-        @keyframes fadeIn {
-          from { opacity: 0; }
-          to { opacity: 1; }
-        }
-        @keyframes scaleUp {
-          from { transform: scale(0.96); opacity: 0; }
-          to { transform: scale(1); opacity: 1; }
-        }
-        .animate-fade-in {
-          animation: fadeIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-        .animate-scale-up {
-          animation: scaleUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-      `}</style>
     </div>
   );
 };

@@ -1,5 +1,8 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, MotionProps } from 'framer-motion';
+
+// Ограничиваем доступные теги только теми, которые официально поддерживает framer-motion
+type MotionTags = 'div' | 'section' | 'article' | 'header' | 'footer' | 'span' | 'p' | 'h1' | 'h2' | 'h3' | 'nav';
 
 interface FadeInProps {
   children?: React.ReactNode;
@@ -9,7 +12,7 @@ interface FadeInProps {
   y?: number;
   className?: string;
   style?: React.CSSProperties;
-  as?: string;
+  as?: MotionTags; // Строгая типизация вместо сырой строки
 }
 
 export const FadeIn: React.FC<FadeInProps> = ({
@@ -22,13 +25,14 @@ export const FadeIn: React.FC<FadeInProps> = ({
   style,
   as = 'div',
 }) => {
-  const MotionComponent = (motion as any)[as] || motion.div;
+  // Безопасно извлекаем нужный motion-компонент
+  const MotionComponent = (motion[as] || motion.div) as React.ComponentType<MotionProps & { className?: string; style?: React.CSSProperties; children?: React.ReactNode }>;
 
   return (
     <MotionComponent
       initial="hidden"
       whileInView="visible"
-      viewport={{ once: true, margin: "50px", amount: 0 }}
+      viewport={{ once: true, margin: "-50px 0px", amount: 0.1 }}
       variants={{
         hidden: { opacity: 0, x, y },
         visible: {
@@ -38,7 +42,7 @@ export const FadeIn: React.FC<FadeInProps> = ({
           transition: {
             duration,
             delay,
-            ease: [0.25, 0.1, 0.25, 1],
+            ease: [0.25, 0.1, 0.25, 1], // Плавный luxury-кубик Безье
           },
         },
       }}

@@ -112,15 +112,12 @@ export const Portfolio3D: React.FC = () => {
   const mouse = useRef({ x: 0, y: 0, targetX: 0, targetY: 0 });
   const [metrics, setMetrics] = useState({ cardW: 336, cardH: 211 });
 
-  // Refs for tracking interactive dragging on individual cards for PC and mobile
   const cardRotations = useRef(CARD_CASES.map(() => ({ x: 0, y: 0, targetX: 0, targetY: 0 })));
   const activeCardIdx = useRef<number | null>(null);
   const dragStart = useRef({ x: 0, y: 0 });
   const isDraggingCard = useRef(false);
   const clickDistance = useRef(0);
-  const lastInteractionTime = useRef<number>(0);
 
-  // Background cylinder dragging states
   const isDraggingBg = useRef(false);
   const bgDragStart = useRef(0);
   const velocity = useRef<number>(0);
@@ -184,126 +181,122 @@ export const Portfolio3D: React.FC = () => {
     };
   }, []);
 
-  const renderLoop = () => {
-    // Apply inertia velocity if user let go of dragging
-    if (!isDraggingCard.current && !isDraggingBg.current) {
-      if (Math.abs(velocity.current) > 0.0001) {
-        progress.current += velocity.current;
-        velocity.current *= 0.95; // decay factor
-      } else {
-        // Only auto-spin if direct interaction isn't currently happening and mouse is not hovering
-        if (!isHovered.current) {
-          progress.current += 0.0008; 
+  useEffect(() => {
+    const renderLoop = () => {
+      if (!isDraggingCard.current && !isDraggingBg.current) {
+        if (Math.abs(velocity.current) > 0.0001) {
+          progress.current += velocity.current;
+          velocity.current *= 0.95;
+        } else {
+          if (!isHovered.current) {
+            progress.current += 0.0008; 
+          }
         }
       }
-    }
 
-    mouse.current.x += (mouse.current.targetX - mouse.current.x) * 0.08;
-    mouse.current.y += (mouse.current.targetY - mouse.current.y) * 0.08;
+      mouse.current.x += (mouse.current.targetX - mouse.current.x) * 0.08;
+      mouse.current.y += (mouse.current.targetY - mouse.current.y) * 0.08;
 
-    const cards = cardsRefs.current;
-    const h = window.innerHeight;
-    const { cardH } = metrics;
+      const cards = cardsRefs.current;
+      const h = window.innerHeight;
+      const { cardH } = metrics;
 
-    const continuousProgress = progress.current;
-    const roundedIndex = Math.round(continuousProgress);
-    const diffFromRound = continuousProgress - roundedIndex;
-    
-    const easedDiff = Math.sign(diffFromRound) * Math.pow(Math.abs(diffFromRound) * 2, 4.2) / 2;
-    const virtualActiveIndex = roundedIndex + easedDiff;
+      const continuousProgress = progress.current;
+      const roundedIndex = Math.round(continuousProgress);
+      const diffFromRound = continuousProgress - roundedIndex;
+      
+      const easedDiff = Math.sign(diffFromRound) * Math.pow(Math.abs(diffFromRound) * 2, 4.2) / 2;
+      const virtualActiveIndex = roundedIndex + easedDiff;
 
-    for (let i = 0; i < cardCount; i++) {
-      const card = cards[i];
-      if (!card) continue;
+      for (let i = 0; i < cardCount; i++) {
+        const card = cards[i];
+        if (!card) continue;
 
-      let offset = i - virtualActiveIndex;
-      const halfCount = cardCount / 2;
-      while (offset > halfCount) offset -= cardCount;
-      while (offset < -halfCount) offset += cardCount;
+        let offset = i - virtualActiveIndex;
+        const halfCount = cardCount / 2;
+        while (offset > halfCount) offset -= cardCount;
+        while (offset < -halfCount) offset += cardCount;
 
-      const absOffset = Math.abs(offset);
-      const sign = Math.sign(offset);
+        const absOffset = Math.abs(offset);
+        const sign = Math.sign(offset);
 
-      // Hide offscreen elements for solid performance
-      if (absOffset > 4.2) {
-        card.style.visibility = 'hidden';
-        continue;
-      } else {
-        card.style.visibility = 'visible';
+        if (absOffset > 4.2) {
+          card.style.visibility = 'hidden';
+          continue;
+        } else {
+          card.style.visibility = 'visible';
+        }
+
+        const gap = 36;
+        const peekAmount = -60; 
+        const D = 1350; 
+
+        let y = 0;
+        let z = 0;
+        let rot = 0;
+
+        if (absOffset <= 1) {
+          const t = absOffset;
+          const easedT = t * t * (3 - 2 * t);
+          const targetY = cardH + gap;
+          y = -sign * (easedT * targetY);
+          z = 400 + easedT * (220 - 400);
+          rot = easedT * 132;
+        } else if (absOffset <= 2) {
+          const t = absOffset - 1;
+          const easedT = t * t * (3 - 2 * t);
+          const yStart = cardH + gap;
+          const zStart = 220;
+          const rotStart = 132;
+          const zEnd = -60;
+          const rotEnd = 175;
+          const sEnd = D / (D - zEnd);
+          const yEnd = (h / 2 - peekAmount) / sEnd - (cardH / 2);
+          
+          y = -sign * (yStart + easedT * (yEnd - yStart));
+          z = zStart + easedT * (zEnd - zStart);
+          rot = rotStart + easedT * (rotEnd - rotStart);
+        } else {
+          const t = Math.min(absOffset - 2, 1);
+          const easedT = t * t * (3 - 2 * t);
+          const zStart = -60;
+          const rotStart = 175;
+          const zEnd3 = -250;
+          const rotEnd3 = 195;
+          const sEnd2 = D / (D - zStart);
+          const yEnd2 = (h / 2 - peekAmount) / sEnd2 - (cardH / 2);
+          const sEnd3 = D / (D - zEnd3);
+          const yEnd3 = (h / 2 + 100) / sEnd3 + (cardH / 2);
+
+          y = -sign * (yEnd2 + easedT * (yEnd3 - yEnd2));
+          z = zStart + easedT * (zEnd3 - zStart);
+          rot = rotStart + easedT * (rotEnd3 - rotStart);
+        }
+
+        const rotState = cardRotations.current[i];
+        if (rotState) {
+          rotState.x += (rotState.targetX - rotState.x) * 0.12;
+          rotState.y += (rotState.targetY - rotState.y) * 0.12;
+        }
+
+        const localCardRotation = -sign * rot;
+        const centerFactor = Math.max(0, 1 - absOffset);
+
+        const maxTiltY = 15;
+        const maxTiltX = 12;
+
+        const activeTiltX = -mouse.current.y * maxTiltX * centerFactor;
+        const activeTiltY = mouse.current.x * maxTiltY * centerFactor;
+
+        const totalRotX = localCardRotation + activeTiltX + (rotState?.x || 0);
+        const totalRotY = activeTiltY + (rotState?.y || 0);
+
+        card.style.zIndex = Math.round(z).toString();
+        card.style.opacity = '1';
+        card.style.transform = `translateY(${y.toFixed(2)}px) translateZ(${z.toFixed(2)}px) rotateX(${totalRotX.toFixed(2)}deg) rotateY(${totalRotY.toFixed(2)}deg) rotateZ(-3deg)`;
       }
+    };
 
-      const gap = 36;
-      const peekAmount = -60; 
-      const D = 1350; 
-
-      let y = 0;
-      let z = 0;
-      let rot = 0;
-
-      if (absOffset <= 1) {
-        const t = absOffset;
-        const easedT = t * t * (3 - 2 * t);
-        const targetY = cardH + gap;
-        y = -sign * (easedT * targetY);
-        z = 400 + easedT * (220 - 400);
-        rot = easedT * 132;
-      } else if (absOffset <= 2) {
-        const t = absOffset - 1;
-        const easedT = t * t * (3 - 2 * t);
-        const yStart = cardH + gap;
-        const zStart = 220;
-        const rotStart = 132;
-        const zEnd = -60;
-        const rotEnd = 175;
-        const sEnd = D / (D - zEnd);
-        const yEnd = (h / 2 - peekAmount) / sEnd - (cardH / 2);
-        
-        y = -sign * (yStart + easedT * (yEnd - yStart));
-        z = zStart + easedT * (zEnd - zStart);
-        rot = rotStart + easedT * (rotEnd - rotStart);
-      } else {
-        const t = Math.min(absOffset - 2, 1);
-        const easedT = t * t * (3 - 2 * t);
-        const zStart = -60;
-        const rotStart = 175;
-        const zEnd3 = -250;
-        const rotEnd3 = 195;
-        const sEnd2 = D / (D - zStart);
-        const yEnd2 = (h / 2 - peekAmount) / sEnd2 - (cardH / 2);
-        const sEnd3 = D / (D - zEnd3);
-        const yEnd3 = (h / 2 + 100) / sEnd3 + (cardH / 2);
-
-        y = -sign * (yEnd2 + easedT * (yEnd3 - yEnd2));
-        z = zStart + easedT * (zEnd3 - zStart);
-        rot = rotStart + easedT * (rotEnd3 - rotStart);
-      }
-
-      // Smooth custom interaction rotations for this specific card
-      const rotState = cardRotations.current[i];
-      if (rotState) {
-        rotState.x += (rotState.targetX - rotState.x) * 0.12;
-        rotState.y += (rotState.targetY - rotState.y) * 0.12;
-      }
-
-      const localCardRotation = -sign * rot;
-      const centerFactor = Math.max(0, 1 - absOffset);
-
-      const maxTiltY = 15;
-      const maxTiltX = 12;
-
-      const activeTiltX = -mouse.current.y * maxTiltX * centerFactor;
-      const activeTiltY = mouse.current.x * maxTiltY * centerFactor;
-
-      const totalRotX = localCardRotation + activeTiltX + (rotState?.x || 0);
-      const totalRotY = activeTiltY + (rotState?.y || 0);
-
-      card.style.zIndex = Math.round(z).toString();
-      card.style.opacity = '1';
-      card.style.transform = `translateY(${y.toFixed(2)}px) translateZ(${z.toFixed(2)}px) rotateX(${totalRotX.toFixed(2)}deg) rotateY(${totalRotY.toFixed(2)}deg) rotateZ(-3deg)`;
-    }
-  };
-
-  useEffect(() => {
     const tick = () => {
       renderLoop();
       frameId.current = requestAnimationFrame(tick);
@@ -311,16 +304,15 @@ export const Portfolio3D: React.FC = () => {
 
     frameId.current = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frameId.current);
-  }, [metrics]);
+  }, [metrics, cardCount]);
 
-  // Handle Dragging On The Blank Container/Background
   const handleBgPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     isDraggingBg.current = true;
     bgDragStart.current = e.clientY;
-    velocity.current = 0; // stop ongoing physics inertia
-    lastInteractionTime.current = Date.now();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    velocity.current = 0;
+    const target = e.currentTarget as HTMLDivElement;
+    target.setPointerCapture(e.pointerId);
   };
 
   const handleBgPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -328,18 +320,16 @@ export const Portfolio3D: React.FC = () => {
     const dy = e.clientY - bgDragStart.current;
     bgDragStart.current = e.clientY;
     
-    // Rotate 3D cylinder proportion to drag speed (positive for normal rotation)
     const delta = dy * 0.0045;
     progress.current += delta;
-    // Exponentially smooth velocity to preserve momentum on flick/release
     velocity.current = velocity.current * 0.35 + delta * 0.65;
-    lastInteractionTime.current = Date.now();
   };
 
   const handleBgPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isDraggingBg.current) {
       isDraggingBg.current = false;
-      e.currentTarget.releasePointerCapture(e.pointerId);
+      const target = e.currentTarget as HTMLDivElement;
+      target.releasePointerCapture(e.pointerId);
     }
   };
 
@@ -347,7 +337,8 @@ export const Portfolio3D: React.FC = () => {
 
   return (
     <div 
-      className="relative w-full h-[620px] sm:h-[780px] flex items-center justify-center overflow-hidden select-none pointer-events-auto cursor-grab active:cursor-grabbing"
+      className="relative w-full h-[620px] sm:h-[780px] flex items-center justify-center overflow-hidden select-none touch-none cursor-grab active:cursor-grabbing"
+      style={{ touchAction: 'none' }} // Намертво глушим дефолтный скролл телефона поверх блока
       onPointerDown={handleBgPointerDown}
       onPointerMove={handleBgPointerMove}
       onPointerUp={handleBgPointerUp}
@@ -360,19 +351,18 @@ export const Portfolio3D: React.FC = () => {
               key={i}
               ref={(el) => { cardsRefs.current[i] = el; }}
               className="absolute inset-0 cursor-grab active:cursor-grabbing group select-none touch-none"
-              style={{ width: `${metrics.cardW}px`, height: `${metrics.cardH}px`, transformStyle: 'preserve-3d', backfaceVisibility: 'visible' }}
+              style={{ width: `${metrics.cardW}px`, height: `${metrics.cardH}px`, transformStyle: 'preserve-3d', touchAction: 'none' }}
               onPointerEnter={() => { isHovered.current = true; }}
               onPointerLeave={() => { isHovered.current = false; }}
               onPointerDown={(e) => {
-                // Prevent background dragging taking priority when interacting with card
                 e.stopPropagation();
                 activeCardIdx.current = i;
                 isDraggingCard.current = true;
-                velocity.current = 0; // stop ongoing physics inertia
+                velocity.current = 0;
                 dragStart.current = { x: e.clientX, y: e.clientY };
                 clickDistance.current = 0;
-                lastInteractionTime.current = Date.now();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                const target = e.currentTarget as HTMLDivElement;
+                target.setPointerCapture(e.pointerId);
               }}
               onPointerMove={(e) => {
                 if (!isDraggingCard.current || activeCardIdx.current !== i) return;
@@ -383,23 +373,19 @@ export const Portfolio3D: React.FC = () => {
 
                 const currentRot = cardRotations.current[i];
                 if (currentRot) {
-                  // X drag drags card Y orbit
                   currentRot.targetY += dx * 0.75;
                 }
                 
-                // Y drag scrolls the full cylindrical list! (positive for normal rotation)
                 const delta = dy * 0.0045;
                 progress.current += delta;
-                // Exponentially smooth velocity to preserve momentum on flick/release
                 velocity.current = velocity.current * 0.35 + delta * 0.65;
-                lastInteractionTime.current = Date.now();
               }}
               onPointerUp={(e) => {
                 if (activeCardIdx.current === i) {
                   isDraggingCard.current = false;
-                  e.currentTarget.releasePointerCapture(e.pointerId);
+                  const target = e.currentTarget as HTMLDivElement;
+                  target.releasePointerCapture(e.pointerId);
                   
-                  // If it was a quick tap/click, perform clean 180 flips
                   if (clickDistance.current < 6) {
                     const currentRot = cardRotations.current[i];
                     if (currentRot) {
@@ -417,7 +403,8 @@ export const Portfolio3D: React.FC = () => {
               onPointerCancel={(e) => {
                 if (activeCardIdx.current === i) {
                   isDraggingCard.current = false;
-                  e.currentTarget.releasePointerCapture(e.pointerId);
+                  const target = e.currentTarget as HTMLDivElement;
+                  target.releasePointerCapture(e.pointerId);
                 }
               }}
             >
@@ -444,6 +431,7 @@ export const Portfolio3D: React.FC = () => {
                       style={{ 
                         backgroundColor: baseBgColor, 
                         transform: `translateZ(${zOffset}px)`, 
+                        WebkitBackfaceVisibility: 'hidden',
                         backfaceVisibility: 'hidden', 
                         boxShadow: `inset 0 1px 1px rgba(255,255,255,0.1), 0 12px 30px rgba(0,0,0,0.5), 0 0 16px ${project.color}15` 
                       }}
@@ -482,13 +470,13 @@ export const Portfolio3D: React.FC = () => {
                       style={{ 
                         backgroundColor: baseBgColor, 
                         transform: `translateZ(${zOffset}px) rotateY(180deg)`, 
+                        WebkitBackfaceVisibility: 'hidden',
                         backfaceVisibility: 'hidden', 
                         boxShadow: `inset 0 1px 1px rgba(255,255,255,0.1), 0 12px 30px rgba(0,0,0,0.5), 0 0 16px ${project.color}15` 
                       }}
                     >
-                      <div className="absolute inset-0 pointer-events-none opacity-40" style={{ filter: 'blur(20px)', transform: 'scale(1.2)' }}>
-                        <video src={project.video} autoPlay loop muted playsInline className="absolute inset-0 w-full h-full object-cover" />
-                      </div>
+                      {/* Оптимизация: убрали дубликат тяжелого видео, заменили на сочный неоновый бэкграунд */}
+                      <div className="absolute inset-0 pointer-events-none opacity-20" style={{ background: `radial-gradient(circle at center, ${project.color} 0%, transparent 70%)`, filter: 'blur(10px)' }} />
                       <div className="absolute left-0 right-0 top-3 h-5 sm:h-7 bg-black/60 backdrop-blur-md z-10 border-y border-white/5" />
                       <div className="absolute inset-x-3 bottom-3 xs:inset-x-4 xs:bottom-4 sm:inset-x-5 sm:bottom-5 z-20 flex flex-col gap-0.5 sm:gap-1 text-left text-white" style={{ fontFamily: '"JetBrains Mono", monospace' }}>
                         <div className="text-[8px] xs:text-[9px] sm:text-[11px] font-bold uppercase tracking-wider" style={{ color: project.color }}>ТЕХНИЧЕСКИЕ ДЕТАЛИ</div>
